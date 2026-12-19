@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="agent-manifest" href="agent-manifest.json">
+<title>WarungLink — Open Agentic Web</title>
+<style>body{font-family:system-ui;max-width:900px;margin:auto;padding:24px;background:#fff8ec;color:#24160b}.card{background:#fff;border:1px solid #ead9bd;border-radius:18px;padding:20px;margin:16px 0}button{background:#b45309;color:#fff;border:0;border-radius:10px;padding:12px 18px;cursor:pointer}input,textarea{padding:12px;width:min(620px,92%);margin:6px 0}pre{white-space:pre-wrap;background:#24160b;color:#ffe8bd;padding:16px;border-radius:12px;min-height:80px}label{display:block}</style>
+<h1>🏪 WarungLink</h1>
+<p>An open agentic website for Indonesian neighborhood shops. Compare supplier and village-cooperative offers, spot reorder needs, and draft—never silently place—an order. Agent network: <a href="warunglink.network.json">warunglink.network.json</a> · <a href="agent-manifest.json">agent-manifest.json</a></p>
+<section class="card"><h2>Shop state</h2><ul><li>Rice: 18 kg (reorder at 25, target 75)</li><li>Cooking oil: 14 L (reorder at 10, target 36)</li><li>Sugar: 6 kg (reorder at 8, target 30)</li></ul>
+<p>Offers: Supplier A rice Rp12,500/kg lead 1d min 25 · Supplier B Rp12,100/kg lead 3d min 50 · Village Cooperative Rp12,350/kg lead 2d min 20</p></section>
+<section class="card"><h2>⚙ AI model settings (visitor key)</h2>
+<label>Provider URL <input id="base" value="https://api.otari.ai/api/v1"></label>
+<label>Model <input id="model" value="alibaba/qwen3.8-flash"></label>
+<label>API key <input id="key" type="password" placeholder="Your Otari / OpenAI-compatible key — stays in your browser"></label>
+<button id="save">Save and start</button> <span id="saved"></span>
+<p>Your key is sent only to the provider above, never to WarungLink or partner sites. No key? Use the deterministic demo below.</p></section>
+<section class="card"><h2>Ask WarungLink</h2>
+<textarea data-agent-check="input" id="q" rows="3">Compare rice offers for 50 kg</textarea><br>
+<button data-agent-check="send" id="ask">Send</button>
+<button id="demo">Run no-key demo</button>
+<pre id="out">Ask about stock, reorder needs, or compare offers.</pre></section>
+<script type="module">
+import{runNetwork,DEMO_OFFERS,draftOrder}from'./runtime/engine.mjs';
+const state={stock:[{item:'rice',onHand:18,reorderAt:25,target:75},{item:'cooking oil',onHand:14,reorderAt:10,target:36},{item:'sugar',onHand:6,reorderAt:8,target:30}],offers:DEMO_OFFERS};
+const $=id=>document.getElementById(id);
+for(const k of['base','model','key']){const v=localStorage.getItem('wl_'+k);if(v)$(k).value=v}
+$('save').onclick=()=>{for(const k of['base','model','key'])localStorage.setItem('wl_'+k,$(k).value);$('saved').textContent='Saved.'};
+$('demo').onclick=()=>{$('out').textContent=JSON.stringify(runNetwork($('q').value,state),null,2)};
+const INSTRUCTIONS=`You are shop_orchestrator for WarungLink, an open agentic website for Indonesian neighborhood shops. Use website_get_shop_state for stock and offers. Compare eligible supplier and cooperative offers by total price, lead time and minimum quantity. Never place or pay for an order. website_create_order_draft creates a draft only and requires explicit owner confirmation in the page dialog. Answer grounded only in tool results.`;
+const tools=[
+ {type:'function',function:{name:'website_get_shop_state',description:'Read shop stock and supplier/cooperative offers',parameters:{type:'object',properties:{},additionalProperties:false}}},
+ {type:'function',function:{name:'website_create_order_draft',description:'Create an order draft only, after owner confirmation. Irreversible: no, draft only, no payment.',parameters:{type:'object',properties:{offer_id:{type:'string'},quantity:{type:'number'}},required:['offer_id','quantity']}}}];
+async function callTool(name,args){
+ if(name==='website_get_shop_state')return state;
+ if(name==='website_create_order_draft'){
+   const offer=DEMO_OFFERS.find(o=>o.id===args.offer_id)||DEMO_OFFERS[0];
+   const qty=Number(args.quantity)||50;
+   if(!confirm(`Create order draft?\n${offer.supplier}: ${qty} ${offer.unit} ${offer.item} = Rp${(offer.price*qty).toLocaleString('id-ID')}\nDraft only — no payment, no order placed.`))return{status:'declined_by_owner'};
+   return draftOrder(offer,qty,true);
+ }
+ return{error:'unknown tool '+name};
+}
+$('ask').onclick=async()=>{
+ const key=$('key').value.trim();
+ if(!key){$('out').textContent='Add your API key in AI model settings above, or use the no-key demo.\n\n'+JSON.stringify(runNetwork($('q').value,state),null,2);return}
+ $('out').textContent='Running agent network in your browser…';
+ const messages=[{role:'system',content:INSTRUCTIONS},{role:'user',content:$('q').value}];
+ try{
+  for(let i=0;i<6;i++){
+   const r=await fetch($('base').value.replace(/\/$/,'')+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({model:$('model').value,messages,tools})});
+   if(!r.ok)throw new Error('Provider '+r.status+': '+(await r.text()).slice(0,300));
+   const j=await r.json();const m=j.choices[0].message;messages.push(m);
+   if(!m.tool_calls?.length){$('out').textContent=m.content||JSON.stringify(j,null,2);return}
+   for(const tc of m.tool_calls){const res=await callTool(tc.function.name,JSON.parse(tc.function.arguments||'{}'));messages.push({role:'tool',tool_call_id:tc.id,content:JSON.stringify(res)})}
+  }
+  $('out').textContent='Stopped after tool limit.';
+ }catch(e){$('out').textContent='Error: '+e.message}
+};
+</script></html>

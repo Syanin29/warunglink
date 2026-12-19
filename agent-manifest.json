@@ -1,0 +1,47 @@
+{
+  "brand": "WarungLink",
+  "networks": [
+    {
+      "name": "warunglink",
+      "front_man": "shop_orchestrator",
+      "hocon": "./warunglink.network.json",
+      "description": "Compare supplier and village-cooperative offers, spot reorder needs, and draft\u2014never silently place\u2014an order for an Indonesian neighborhood shop.",
+      "tags": [
+        "agentified-website",
+        "procurement",
+        "indonesia"
+      ],
+      "sample_queries": [
+        "Compare rice offers for 50 kg",
+        "What stock needs reordering?",
+        "Draft an order for the best rice offer"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "No partner contact without explicit visitor consent; page-local actions only."
+  },
+  "theme": {
+    "primary": "#b45309"
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "direct_byok": true
+  },
+  "actions": {
+    "version": 1,
+    "agentTools": [
+      "get_shop_state",
+      "create_order_draft"
+    ]
+  }
+}
