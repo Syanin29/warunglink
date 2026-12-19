@@ -36,6 +36,14 @@
         "website_get_shop_state",
         "website_create_order_draft"
       ]
+    },
+    {
+      "name": "website_get_shop_state",
+      "toolbox": "website_get_shop_state"
+    },
+    {
+      "name": "website_create_order_draft",
+      "toolbox": "website_create_order_draft"
     }
   ]
 }
